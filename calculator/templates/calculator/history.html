@@ -1,0 +1,158 @@
+{% extends 'calculator/base.html' %}
+
+{% block title %}История операций{% endblock %}
+
+{% block extra_style %}
+    .history-container {
+        background: white;
+        padding: 40px;
+        border-radius: 20px;
+        box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+    }
+    
+    h1 {
+        color: #333;
+        margin-bottom: 30px;
+        text-align: center;
+    }
+    
+    .history-list {
+        list-style: none;
+        margin-bottom: 30px;
+    }
+    
+    .history-item {
+        padding: 20px;
+        background: #f8f9fa;
+        border-radius: 10px;
+        margin-bottom: 15px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        transition: transform 0.2s;
+    }
+    
+    .history-item:hover {
+        transform: translateX(5px);
+        background: #e9ecef;
+    }
+    
+    .calculation {
+        font-size: 20px;
+        font-weight: bold;
+        color: #333;
+    }
+    
+    .result {
+        font-size: 24px;
+        color: #667eea;
+        font-weight: bold;
+    }
+    
+    .timestamp {
+        font-size: 14px;
+        color: #666;
+        margin-top: 5px;
+    }
+    
+    .empty-message {
+        text-align: center;
+        padding: 40px;
+        color: #666;
+        font-size: 18px;
+    }
+    
+    .clear-btn {
+        width: 100%;
+        padding: 15px;
+        background: linear-gradient(135deg, #ea5455 0%, #ff6b6b 100%);
+        color: white;
+        border: none;
+        border-radius: 8px;
+        font-size: 18px;
+        font-weight: bold;
+        cursor: pointer;
+        transition: transform 0.3s;
+    }
+    
+    .clear-btn:hover {
+        transform: translateY(-2px);
+    }
+    
+    .clear-btn:disabled {
+        background: #ccc;
+        cursor: not-allowed;
+        transform: none;
+    }
+{% endblock %}
+
+{% block content %}
+    <div class="history-container">
+        <h1>История вычислений{% if user.is_staff %} (все пользователи){% endif %}</h1>
+        
+        <!-- Search and Filters -->
+        <form method="GET" class="filters-form" style="margin-bottom: 30px; padding: 20px; background: #f8f9fa; border-radius: 10px;">
+            <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px; margin-bottom: 15px;">
+                <div>
+                    <label style="display: block; margin-bottom: 5px; font-weight: bold; color: #555;">Поиск:</label>
+                    <input type="text" name="search" value="{{ search_query }}" placeholder="Поиск по числам..." style="width: 100%; padding: 10px; border: 2px solid #ddd; border-radius: 8px; font-size: 14px;">
+                </div>
+                <div>
+                    <label style="display: block; margin-bottom: 5px; font-weight: bold; color: #555;">Операция:</label>
+                    <select name="operation" style="width: 100%; padding: 10px; border: 2px solid #ddd; border-radius: 8px; font-size: 14px;">
+                        <option value="">Все</option>
+                        {% for op_code, op_name in operations %}
+                            <option value="{{ op_code }}" {% if operation_filter == op_code %}selected{% endif %}>{{ op_name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label style="display: block; margin-bottom: 5px; font-weight: bold; color: #555;">Сортировка:</label>
+                    <select name="sort" style="width: 100%; padding: 10px; border: 2px solid #ddd; border-radius: 8px; font-size: 14px;">
+                        <option value="-timestamp" {% if sort_by == '-timestamp' %}selected{% endif %}>Новые первые</option>
+                        <option value="timestamp" {% if sort_by == 'timestamp' %}selected{% endif %}>Старые первые</option>
+                        <option value="result" {% if sort_by == 'result' %}selected{% endif %}>Результат (возраст)</option>
+                        <option value="-result" {% if sort_by == '-result' %}selected{% endif %}>Результат (убывание)</option>
+                    </select>
+                </div>
+            </div>
+            <div style="display: flex; gap: 10px;">
+                <button type="submit" style="padding: 10px 20px; background: #667eea; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: bold;">Применить</button>
+                <a href="{% url 'calculator:history' %}" style="padding: 10px 20px; background: #6c757d; color: white; border: none; border-radius: 8px; text-decoration: none; display: inline-block; font-weight: bold;">Сбросить</a>
+            </div>
+        </form>
+        
+        {% if history %}
+        <ul class="history-list">
+            {% for item in history %}
+            <li class="history-item">
+                <div>
+                    <div class="calculation">
+                        {% if item.num2 is not None %}
+                            {{ item.num1 }} {{ item.get_operation_symbol }} {{ item.num2 }}
+                        {% else %}
+                            {{ item.get_operation_symbol }}({{ item.num1 }})
+                        {% endif %}
+                        = <span class="result">{{ item.result }}</span>
+                    </div>
+                    <div class="timestamp">
+                        {{ item.timestamp|date:"d.m.Y H:i:s" }}
+                        {% if user.is_staff %} | {{ item.user.username }}{% endif %}
+                    </div>
+                </div>
+            </li>
+            {% endfor %}
+        </ul>
+        
+        <form method="POST" action="{% url 'calculator:clear_history' %}" onsubmit="return confirm('Вы уверены, что хотите очистить всю историю?');">
+            {% csrf_token %}
+            <button type="submit" class="clear-btn">Очистить историю</button>
+        </form>
+        {% else %}
+        <div class="empty-message">
+            <p>История пуста</p>
+            <p style="font-size: 16px; margin-top: 10px;">Выполните вычисления, чтобы они отобразились здесь</p>
+        </div>
+        {% endif %}
+    </div>
+{% endblock %}
